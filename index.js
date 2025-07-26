@@ -1,11 +1,14 @@
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const express = require('express')
-const cors = require('cors')
+const cors = require('cors');
+const { default: Stripe } = require('stripe');
 const app = express()
 require('dotenv').config()
 const port = process.env.PORT || 3000
 app.use(express.json())
-app.use(cors())
+app.use(cors());
+const stripe = require('stripe')(process.env.PAYMENT_KEY)
+
 
 
 
@@ -21,6 +24,9 @@ async function run() {
     try {
         const database = client.db("NewsWeek")
         const ArticleCollection = database.collection("Article")
+        const SubscriptionCollection = database.collection("Subscription")
+        const PaymentCollection = database.collection("Payment")
+
         app.post("/article", async (req, res) => {
             const data = req.body;
             try {
@@ -31,11 +37,10 @@ async function run() {
                 res.status(500).send("Failed to add article")
             }
         });
+
         app.get("/articles", async (req, res) => {
             const email = req.query.email;
             const params = req.query.id;
-            console.log(params)
-            // console.log("dmnj",params)
             try {
                 if (email) {
                     const result = await ArticleCollection.find({ email: email }).toArray();
@@ -51,6 +56,44 @@ async function run() {
                 res.status(500).send("Failed to find article");
             }
         });
+        app.get("/subscription", async (req, res) => {
+            try {
+                const result = await SubscriptionCollection.find().toArray();
+                res.status(200).send(result)
+            }
+            catch {
+                res.status(500).send("Failed to find subscription")
+            }
+        })
+        app.get("/payment", async (req, res) => {
+            const id = req.query.id;
+            const filter = { _id: new ObjectId(id) }
+            try {
+                const result = await SubscriptionCollection.findOne(filter)
+                res.status(200).send(result)
+            }
+            catch {
+                res.status(500).send("Failed to find subscription")
+            }
+        });
+
+        app.post("/create-payment-intent", async (req, res) => {
+            const { amount } = req.body;
+            try {
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount,
+                    currency: 'usd',
+                });
+
+                res.json({
+                    clientSecret: paymentIntent.client_secret
+                });
+            } catch (error) {
+                res.status(500).json({ error: error.message });
+            }
+        })
+
+
         await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {

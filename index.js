@@ -25,7 +25,8 @@ async function run() {
         const database = client.db("NewsWeek")
         const ArticleCollection = database.collection("Article")
         const SubscriptionCollection = database.collection("Subscription")
-        const PaymentCollection = database.collection("Payment")
+        const PaymentHistoryCollection = database.collection("Payment-History")
+        const UserCollection = database.collection("User")
 
         app.post("/article", async (req, res) => {
             const data = req.body;
@@ -88,6 +89,33 @@ async function run() {
                 res.json({
                     clientSecret: paymentIntent.client_secret
                 });
+            } catch (error) {
+                res.status(500).json({ error: error.message });
+            }
+        });
+
+        app.post("/create-payment-history", async (req, res) => {
+            const data = req.body;
+            try {
+                const result = await PaymentHistoryCollection.insertOne(data);
+                res.status(200).send(result)
+            } catch (error) {
+                res.status(500).json({ error: error.message });
+            }
+        });
+
+        app.post("/user", async (req, res) => {
+            const { email, displayName, photoURL, role, login_at } = req.body;
+            const User = { email, displayName, photoURL, role, login_at };
+            console.log(email, displayName, photoURL, role, login_at)
+            try {
+                const existingUser = await UserCollection.findOne({ email });
+                console.log(existingUser)
+                if (existingUser) {
+                    return res.status(200).send({ message: "user already register", inserted: false });
+                }
+                const result = await UserCollection.insertOne(User);
+                res.status(200).send(result)
             } catch (error) {
                 res.status(500).json({ error: error.message });
             }

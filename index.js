@@ -27,6 +27,7 @@ async function run() {
         const SubscriptionCollection = database.collection("Subscription")
         const PaymentHistoryCollection = database.collection("Payment-History")
         const UserCollection = database.collection("User")
+        const publisherCollection = database.collection("Publishers")
 
         app.post("/article", async (req, res) => {
             const data = req.body;
@@ -212,6 +213,27 @@ async function run() {
             } catch (error) {
                 console.error('Error deleting article:', error);
                 res.status(500).send({ error: error.message });
+            }
+        });
+
+        app.post("/publisher", async (req, res) => {
+            const { name, logo, description } = req.body;
+            console.log(name, logo, description)
+            try {
+
+                if (!name || !logo || !description) {
+                    return res.status(400).json({ message: "Name and logo are required" });
+                }
+                const newPublisher = {
+                    name,
+                    logo,
+                    createdAt: new Date()
+                };
+
+                const result = await publisherCollection.insertOne(newPublisher);
+                res.status(201).json({ message: "Publisher added successfully", insertedId: result.insertedId });
+            } catch (err) {
+                res.status(500).json({ error: "Internal server error", details: err.message });
             }
         });
 

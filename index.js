@@ -60,7 +60,12 @@ async function run() {
         app.get("/articles", async (req, res) => {
             const email = req.query.email;
             const params = req.query.id;
+            const filter = { status: "approved" }
             try {
+                if (filter) {
+                    const approveArticle = await ArticleCollection.find(filter).toArray();
+                    return res.status(200).send(approveArticle);
+                }
                 if (email) {
                     const result = await ArticleCollection.find({ email: email }).toArray();
                     return res.status(200).send(result);
@@ -234,6 +239,25 @@ async function run() {
                 res.status(201).json({ message: "Publisher added successfully", insertedId: result.insertedId });
             } catch (err) {
                 res.status(500).json({ error: "Internal server error", details: err.message });
+            }
+        });
+
+        app.patch("/article-approve", async (req, res) => {
+            try {
+                const articleId = req.body.id;
+
+                const filter = { _id: new ObjectId(articleId) };
+                const updateDoc = {
+                    $set: {
+                        status: "approved", // Set status to approved
+                    },
+                };
+
+                const result = await ArticleCollection.updateOne(filter, updateDoc);
+                res.send(result);
+            } catch (error) {
+                console.error("Error approving article:", error);
+                res.status(500).send({ message: "Internal Server Error" });
             }
         });
 

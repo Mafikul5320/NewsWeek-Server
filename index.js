@@ -176,7 +176,26 @@ async function run() {
             }
         });
 
+        app.patch('/make-admin', async (req, res) => {
+            const id = req.body
+            console.log(id)
+            try {
+                const result = await UserCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { role: "admin" } }
+                );
 
+                if (result.modifiedCount > 0) {
+                    res.status(200).send({ message: "User promoted to admin successfully" });
+                } else {
+                    res.status(404).send({ message: "User not found or already admin" });
+                }
+            } catch (error) {
+                console.log(error)
+                console.error("Failed to make admin:", error);
+                res.status(500).send({ error: "Internal Server Error" });
+            }
+        })
 
         app.delete('/articles/:id', async (req, res) => {
             const articleId = req.params.id;

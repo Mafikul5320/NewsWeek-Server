@@ -38,6 +38,23 @@ async function run() {
                 res.status(500).send("Failed to add article")
             }
         });
+        app.patch("/article", async (req, res) => {
+            const { title, categories, publisher, description, image, tag, date, id } = req.body;
+            const update = {
+                $set: {
+                    title, categories, publisher, description, image, tag, date, id
+                }
+            };
+
+            console.log(update)
+            try {
+                const result = await ArticleCollection.updateOne({ _id: new ObjectId(id) }, update);
+                res.status(200).send(result)
+            }
+            catch {
+                res.status(500).send("Failed to update")
+            }
+        });
 
         app.get("/articles", async (req, res) => {
             const email = req.query.email;
@@ -131,6 +148,35 @@ async function run() {
                 res.status(500).json({ error: error.message });
             }
         });
+        app.get("/users", async (req, res) => {
+            try {
+                const result = await UserCollection.find().toArray();
+                res.status(200).send(result);
+            } catch (error) {
+                console.error("Error fetching users:", error);
+                res.status(500).send("Failed to get users");
+            }
+        });
+        app.patch("/user", async (req, res) => {
+            const { displayName, photoURL, email } = req.body;
+            const User = {
+                $set: {
+                    displayName,
+                    photoURL
+                }
+            }
+            console.log(email, displayName, photoURL)
+            try {
+                const filter = await UserCollection.findOne({ email });
+                const result = await UserCollection.updateOne(filter, User);
+                res.status(200).send(result)
+            } catch (error) {
+                console.log(error)
+                res.status(500).json({ error: error.message });
+            }
+        });
+
+
 
         app.delete('/articles/:id', async (req, res) => {
             const articleId = req.params.id;

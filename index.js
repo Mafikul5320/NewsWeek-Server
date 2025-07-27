@@ -57,6 +57,16 @@ async function run() {
                 res.status(500).send("Failed to find article");
             }
         });
+        app.get("/all-articles", async (req, res) => {
+
+            try {
+                const result = await ArticleCollection.find().toArray();
+                return res.status(200).send(result);
+            }
+            catch (error) {
+                res.status(500).send("Failed to find article");
+            }
+        });
         app.get("/subscription", async (req, res) => {
             try {
                 const result = await SubscriptionCollection.find().toArray();
@@ -91,6 +101,7 @@ async function run() {
                 });
             } catch (error) {
                 res.status(500).json({ error: error.message });
+                console.log(error)
             }
         });
 
@@ -119,7 +130,25 @@ async function run() {
             } catch (error) {
                 res.status(500).json({ error: error.message });
             }
-        })
+        });
+
+        app.delete('/articles/:id', async (req, res) => {
+            const articleId = req.params.id;
+
+            try {
+                const query = { _id: new ObjectId(articleId) };
+                const result = await ArticleCollection.deleteOne(query);
+
+                if (result.deletedCount === 1) {
+                    res.status(200).send({ message: 'Article deleted successfully' });
+                } else {
+                    res.status(404).send({ message: 'Article not found' });
+                }
+            } catch (error) {
+                console.error('Error deleting article:', error);
+                res.status(500).send({ error: error.message });
+            }
+        });
 
 
         await client.db("admin").command({ ping: 1 });

@@ -260,6 +260,25 @@ async function run() {
                 res.status(500).send({ message: "Internal Server Error" });
             }
         });
+        
+        app.patch("/article-decline", async (req, res) => {
+            try {
+                const articleId = req.body.id;
+
+                const filter = { _id: new ObjectId(articleId) };
+                const updateDoc = {
+                    $set: {
+                        status: "decline", // Set status to approved
+                    },
+                };
+
+                const result = await ArticleCollection.updateOne(filter, updateDoc);
+                res.send(result);
+            } catch (error) {
+                console.error("Error approving article:", error);
+                res.status(500).send({ message: "Internal Server Error" });
+            }
+        });
 
 
         await client.db("admin").command({ ping: 1 });

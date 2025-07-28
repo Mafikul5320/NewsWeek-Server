@@ -57,29 +57,62 @@ async function run() {
             }
         });
 
+        // app.get("/articles", async (req, res) => {
+        //     const email = req.query.email;
+        //     const id = req.query.id;
+        //     console.log("params", id)
+        //     const filter = { status: "approved" }
+        //     try {
+        //         if (filter) {
+        //             const approveArticle = await ArticleCollection.find(filter).toArray();
+        //             return res.status(200).send(approveArticle);
+        //         }
+        //         if (email) {
+        //             const result = await ArticleCollection.find({ email: email }).toArray();
+        //             return res.status(200).send(result);
+        //         }
+        //         if (id) {
+        //             const result = await ArticleCollection.findOne({ _id: new ObjectId(id) });
+        //             return res.status(200).send(result);
+        //         } else {
+        //             return res.status(400).send({ error: "Email query parameter is required" });
+        //         }
+        //     } catch (error) {
+        //         res.status(500).send("Failed to find article");
+        //     }
+        // });
         app.get("/articles", async (req, res) => {
             const email = req.query.email;
-            const params = req.query.id;
-            const filter = { status: "approved" }
+            const id = req.query.id;
+            // const status = req.query.status;
+            const status = { status: "approved" }
+
             try {
-                if (filter) {
-                    const approveArticle = await ArticleCollection.find(filter).toArray();
-                    return res.status(200).send(approveArticle);
+                if (id) {
+                    const result = await ArticleCollection.findOne({ _id: new ObjectId(id) });
+                    return res.status(200).send(result);
                 }
+
                 if (email) {
                     const result = await ArticleCollection.find({ email: email }).toArray();
                     return res.status(200).send(result);
                 }
-                if (params) {
-                    const result = await ArticleCollection.findOne({ _id: new ObjectId(params) });
+
+                if (status) {
+                    const result = await ArticleCollection.find({ status: "approved" }).toArray();
                     return res.status(200).send(result);
-                } else {
-                    return res.status(400).send({ error: "Email query parameter is required" });
                 }
+
+                // Optional: fetch all articles if no query is given
+                const result = await ArticleCollection.find().toArray();
+                return res.status(200).send(result);
+
             } catch (error) {
-                res.status(500).send("Failed to find article");
+                console.error("Error fetching article:", error);
+                return res.status(500).send({ error: "Failed to find article" });
             }
         });
+
         app.get("/all-articles", async (req, res) => {
 
             try {
@@ -112,21 +145,40 @@ async function run() {
         });
 
         app.post("/create-payment-intent", async (req, res) => {
-            const { amount } = req.body;
+            const { amount, email } = req.body;
+
+            const premiumUpdate = {
+                $set: {
+                    user_status: "premium"
+                }
+            };
+
             try {
                 const paymentIntent = await stripe.paymentIntents.create({
                     amount,
                     currency: 'usd',
                 });
 
-                res.json({
+                // Check if paymentIntent was created
+                if (paymentIntent) {
+                    const user = await UserCollection.findOne({ email });
+                    if (user) {
+                        await UserCollection.updateOne({ email }, premiumUpdate);
+                    }
+                }
+
+                // Always return clientSecret to client for payment processing
+                res.status(200).json({
+                    message: "Client secret generated successfully",
                     clientSecret: paymentIntent.client_secret
                 });
+
             } catch (error) {
+                console.error("Payment Intent Error:", error);
                 res.status(500).json({ error: error.message });
-                console.log(error)
             }
         });
+
 
         app.post("/create-payment-history", async (req, res) => {
             const data = req.body;
@@ -139,8 +191,8 @@ async function run() {
         });
 
         app.post("/user", async (req, res) => {
-            const { email, displayName, photoURL, role, login_at } = req.body;
-            const User = { email, displayName, photoURL, role, login_at };
+            const { email, displayName, photoURL, role, login_at, user_status } = req.body;
+            const User = { email, displayName, photoURL, role, login_at, user_status };
             console.log(email, displayName, photoURL, role, login_at)
             try {
                 const existingUser = await UserCollection.findOne({ email });
@@ -163,6 +215,17 @@ async function run() {
                 res.status(500).send("Failed to get users");
             }
         });
+        app.get("/premium-user", async (req, res) => {
+            const email = req.query.email;
+            console.log(email)
+            try {
+                const premiumUser = await UserCollection.findOne({ email })
+                res.status(200).send(premiumUser);
+            } catch (error) {
+                console.error("Error fetching users:", error);
+                res.status(500).send("Failed to get users");
+            }
+        })
         app.patch("/user", async (req, res) => {
             const { displayName, photoURL, email } = req.body;
             const User = {
@@ -260,7 +323,7 @@ async function run() {
                 res.status(500).send({ message: "Internal Server Error" });
             }
         });
-        
+
         app.patch("/article-decline", async (req, res) => {
             try {
                 const articleId = req.body.id;
@@ -275,8 +338,38 @@ async function run() {
                 const result = await ArticleCollection.updateOne(filter, updateDoc);
                 res.send(result);
             } catch (error) {
-                console.error("Error approving article:", error);
+                console.error("Error decline article:", error);
                 res.status(500).send({ message: "Internal Server Error" });
+            }
+        });
+
+        app.patch("/article-Premium", async (req, res) => {
+            try {
+                const articleId = req.body.id;
+
+                const filter = { _id: new ObjectId(articleId) };
+                const updateDoc = {
+                    $set: {
+                        plan: "Premium",
+                    },
+                };
+
+                const result = await ArticleCollection.updateOne(filter, updateDoc);
+                res.send(result);
+            } catch (error) {
+                console.error("Error Premium article:", error);
+                res.status(500).send({ message: "Internal Server Error" });
+            }
+        });
+
+        app.get('/premium-articles', async (req, res) => {
+            try {
+                const premiumArticles = await ArticleCollection.find({ plan: "Premium" }).toArray();
+
+                res.status(200).json(premiumArticles);
+            } catch (error) {
+                console.error("Error fetching premium articles:", error);
+                res.status(500).json({ message: "Internal server error" });
             }
         });
 

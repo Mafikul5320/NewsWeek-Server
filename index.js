@@ -226,125 +226,125 @@ async function run() {
                 res.status(500).send("Failed to get users");
             }
         });
-        
 
 
-app.get("/publishers", async (req, res) => {
-  try {
-    const result = await publisherCollection.find().toArray();
-    res.status(200).send(result);
-  } catch (error) {
-    console.error("Error fetching publishers:", error);
-    res.status(500).send({ message: "Failed to fetch publishers" });
-  }
-});
 
-app.get("/chart/publisher-percentage", async (req, res) => {
-  try {
-    const pipeline = [
-      {
-        $group: {
-          _id: "$publisher",
-          count: { $sum: 1 }
-        }
-      },
-      {
-        $project: {
-          publisher: "$_id",
-          count: 1,
-          _id: 0
-        }
-      }
-    ];
+        app.get("/publishers", async (req, res) => {
+            try {
+                const result = await publisherCollection.find().toArray();
+                res.status(200).send(result);
+            } catch (error) {
+                console.error("Error fetching publishers:", error);
+                res.status(500).send({ message: "Failed to fetch publishers" });
+            }
+        });
 
-    const result = await ArticleCollection.aggregate(pipeline).toArray();
+        app.get("/chart/publisher-percentage", async (req, res) => {
+            try {
+                const pipeline = [
+                    {
+                        $group: {
+                            _id: "$publisher",
+                            count: { $sum: 1 }
+                        }
+                    },
+                    {
+                        $project: {
+                            publisher: "$_id",
+                            count: 1,
+                            _id: 0
+                        }
+                    }
+                ];
 
-    // Format data for react-google-charts PieChart
-    const formattedData = [['Publisher', 'Articles']];
-    result.forEach(item => {
-      formattedData.push([item.publisher, item.count]);
-    });
+                const result = await ArticleCollection.aggregate(pipeline).toArray();
 
-    res.send(formattedData);
-  } catch (error) {
-    res.status(500).send({ error: "Failed to load publisher article chart" });
-  }
-});
+                // Format data for react-google-charts PieChart
+                const formattedData = [['Publisher', 'Articles']];
+                result.forEach(item => {
+                    formattedData.push([item.publisher, item.count]);
+                });
 
-app.get("/chart/overview", async (req, res) => {
-  try {
-    const totalUsers = await UserCollection.estimatedDocumentCount();
-    const premiumUsers = await UserCollection.countDocuments({ user_status: "premium" });
-    const totalArticles = await ArticleCollection.estimatedDocumentCount();
+                res.send(formattedData);
+            } catch (error) {
+                res.status(500).send({ error: "Failed to load publisher article chart" });
+            }
+        });
 
-    res.send({
-      totalUsers,
-      premiumUsers,
-      totalArticles
-    });
-  } catch (error) {
-    res.status(500).send({ error: "Failed to load dashboard data" });
-  }
-});
-app.get("/api/dashboard/monthly-growth", async (req, res) => {
-  try {
-    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        app.get("/chart/overview", async (req, res) => {
+            try {
+                const totalUsers = await UserCollection.estimatedDocumentCount();
+                const premiumUsers = await UserCollection.countDocuments({ user_status: "premium" });
+                const totalArticles = await ArticleCollection.estimatedDocumentCount();
 
-    // Helper function to generate monthly data
-    const getMonthlyCounts = async (collection, dateField) => {
-      const result = await collection.aggregate([
-        {
-          $group: {
-            _id: { $month: { $toDate: `$${dateField}` } },
-            count: { $sum: 1 },
-          },
-        },
-        { $sort: { "_id": 1 } }
-      ]).toArray();
+                res.send({
+                    totalUsers,
+                    premiumUsers,
+                    totalArticles
+                });
+            } catch (error) {
+                res.status(500).send({ error: "Failed to load dashboard data" });
+            }
+        });
+        app.get("/api/dashboard/monthly-growth", async (req, res) => {
+            try {
+                const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-      const counts = new Array(12).fill(0);
-      result.forEach(item => {
-        counts[item._id - 1] = item.count;
-      });
-      return counts;
-    };
+                // Helper function to generate monthly data
+                const getMonthlyCounts = async (collection, dateField) => {
+                    const result = await collection.aggregate([
+                        {
+                            $group: {
+                                _id: { $month: { $toDate: `$${dateField}` } },
+                                count: { $sum: 1 },
+                            },
+                        },
+                        { $sort: { "_id": 1 } }
+                    ]).toArray();
 
-    const userCounts = await getMonthlyCounts(UserCollection, "createdAt");
-    const articleCounts = await getMonthlyCounts(ArticleCollection, "date");
-    const viewCounts = await getMonthlyCounts(ArticleCollection, "date"); // assuming each article has 'views' field
+                    const counts = new Array(12).fill(0);
+                    result.forEach(item => {
+                        counts[item._id - 1] = item.count;
+                    });
+                    return counts;
+                };
 
-    // For views, we need sum instead of count
-    const views = await ArticleCollection.aggregate([
-      {
-        $group: {
-          _id: { $month: { $toDate: "$date" } },
-          totalViews: { $sum: "$views" },
-        }
-      },
-      { $sort: { "_id": 1 } }
-    ]).toArray();
-    const viewCountsFixed = new Array(12).fill(0);
-    views.forEach(item => {
-      viewCountsFixed[item._id - 1] = item.totalViews;
-    });
+                const userCounts = await getMonthlyCounts(UserCollection, "createdAt");
+                const articleCounts = await getMonthlyCounts(ArticleCollection, "date");
+                const viewCounts = await getMonthlyCounts(ArticleCollection, "date"); // assuming each article has 'views' field
 
-    // Final growth data like Google Chart format
-    const growthData = [["Month", "Users", "Articles", "Views"]];
-    for (let i = 0; i < 12; i++) {
-      growthData.push([
-        monthNames[i],
-        userCounts[i],
-        articleCounts[i],
-        viewCountsFixed[i],
-      ]);
-    }
+                // For views, we need sum instead of count
+                const views = await ArticleCollection.aggregate([
+                    {
+                        $group: {
+                            _id: { $month: { $toDate: "$date" } },
+                            totalViews: { $sum: "$views" },
+                        }
+                    },
+                    { $sort: { "_id": 1 } }
+                ]).toArray();
+                const viewCountsFixed = new Array(12).fill(0);
+                views.forEach(item => {
+                    viewCountsFixed[item._id - 1] = item.totalViews;
+                });
 
-    res.send(growthData);
-  } catch (error) {
-    console.error("Monthly growth data error:", error);
-    res.status(500).send({ error: "Failed to generate monthly growth data" });
-  }
-});
+                // Final growth data like Google Chart format
+                const growthData = [["Month", "Users", "Articles", "Views"]];
+                for (let i = 0; i < 12; i++) {
+                    growthData.push([
+                        monthNames[i],
+                        userCounts[i],
+                        articleCounts[i],
+                        viewCountsFixed[i],
+                    ]);
+                }
+
+                res.send(growthData);
+            } catch (error) {
+                console.error("Monthly growth data error:", error);
+                res.status(500).send({ error: "Failed to generate monthly growth data" });
+            }
+        });
 
         app.get('/users/role-check', async (req, res) => {
             const email = req.query.email;
@@ -366,6 +366,29 @@ app.get("/api/dashboard/monthly-growth", async (req, res) => {
                 res.status(500).json({ message: 'Server error while checking admin role' });
             }
         });
+        app.get('/users/premium-check', async (req, res) => {
+            const email = req.query.email;
+
+            if (!email) {
+                return res.status(400).json({ message: 'Email is required' });
+            }
+
+            try {
+                const user = await UserCollection.findOne({
+                    email: email,
+                    user_status: "premium"
+                });
+
+                if (!user) {
+                    return res.status(404).json({ message: 'This user is not premium user' });
+                }
+
+                res.status(200).json(user);
+            } catch (error) {
+                console.error('Error checking admin role:', error);
+                res.status(500).json({ message: 'Server error while checking admin role' });
+            }
+        });
 
 
 
@@ -373,7 +396,7 @@ app.get("/api/dashboard/monthly-growth", async (req, res) => {
 
 
 
-        
+
         app.patch("/user", async (req, res) => {
             const { displayName, photoURL, email } = req.body;
             const User = {

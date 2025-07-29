@@ -466,6 +466,7 @@ async function run() {
                 const newPublisher = {
                     name,
                     logo,
+                    description,
                     createdAt: new Date()
                 };
 
@@ -541,6 +542,43 @@ async function run() {
             } catch (error) {
                 console.error("Error fetching premium articles:", error);
                 res.status(500).json({ message: "Internal server error" });
+            }
+        });
+
+        app.get("/publisher-details", async (req, res) => {
+            const name = req.query.name?.trim();
+            console.log(name)
+            try {
+                const result = await publisherCollection.findOne({ name: name });
+                res.send(result);
+                // console.log(result)
+            } catch (error) {
+                console.log(error)
+                res.status(500).json({ message: "Internal server error" });
+            }
+        });
+        app.patch("/articles/view-count/:id", async (req, res) => {
+            const { id } = req.params;
+            try {
+                const result = await ArticleCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $inc: { view: 1 } }
+                );
+                res.send(result);
+            } catch (error) {
+                res.status(500).json({ message: "Failed to update view count" });
+            }
+        });
+
+        app.get('/articles/trending', async (req, res) => {
+            try {
+                const trendingArticles = await ArticleCollection.find()
+                    .sort({ view: -1 }) 
+                    .limit(6) 
+                    .toArray();
+                res.send(trendingArticles);
+            } catch (error) {
+                res.status(500).send({ message: 'Failed to load trending articles' });
             }
         });
 

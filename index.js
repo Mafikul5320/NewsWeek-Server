@@ -1,5 +1,6 @@
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-const express = require('express')
+const express = require('express');
+const admin = require("firebase-admin");
 const cors = require('cors');
 const { default: Stripe } = require('stripe');
 const app = express()
@@ -8,8 +9,13 @@ const port = process.env.PORT || 3000
 app.use(express.json())
 app.use(cors());
 const stripe = require('stripe')(process.env.PAYMENT_KEY)
+// const serviceAccount = require("./newsweek-pro-firebase-admin-key.json");
+const decoded = Buffer.from(process.env.FIREBASE_SERVICE_KEY, 'base64').toString('utf8')
+const serviceAccount = JSON.parse(decoded);
 
-
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+});
 
 
 const client = new MongoClient(process.env.MONGODB_URI, {
@@ -47,6 +53,16 @@ async function run() {
                 return res.status(401).send({ message: "unauthorize Access!" })
             }
 
+        };
+
+        const VerifAdmin = async (req, res, next) => {
+            const email = req.docuded.email;
+            const query = { email };
+            const user = await UserCollection.findOne(query);
+            if (!user || user.role !== "admin") {
+                return res.status(403).send({ message: "forbidden Access!" })
+            }
+            next()
         }
 
         app.post("/article", async (req, res) => {
@@ -143,7 +159,7 @@ async function run() {
                 res.status(500).send("Failed to find article");
             }
         });
-        app.get("/subscription", async (req, res) => {
+        app.get("/subscription",VerifyToken, async (req, res) => {
             try {
                 const result = await SubscriptionCollection.find().toArray();
                 res.status(200).send(result)
@@ -152,7 +168,7 @@ async function run() {
                 res.status(500).send("Failed to find subscription")
             }
         })
-        app.get("/payment", async (req, res) => {
+        app.get("/payment",VerifyToken, async (req, res) => {
             const id = req.query.id;
             const filter = { _id: new ObjectId(id) }
             try {
@@ -226,7 +242,7 @@ async function run() {
                 res.status(500).json({ error: error.message });
             }
         });
-        app.get("/users", async (req, res) => {
+        app.get("/users", VerifyToken, VerifAdmin, async (req, res) => {
             console.log(req.headers)
             try {
                 const result = await UserCollection.find().toArray();
@@ -236,7 +252,7 @@ async function run() {
                 res.status(500).send("Failed to get users");
             }
         });
-        app.get("/premium-user", async (req, res) => {
+        app.get("/premium-user",VerifyToken, async (req, res) => {
             const email = req.query.email;
             console.log(email)
             try {
@@ -260,7 +276,7 @@ async function run() {
             }
         });
 
-        app.get("/chart/publisher-percentage", async (req, res) => {
+        app.get("/chart/publisher-percentage",VerifyToken,VerifAdmin, async (req, res) => {
             try {
                 const pipeline = [
                     {
@@ -292,7 +308,7 @@ async function run() {
             }
         });
 
-        app.get("/chart/overview", async (req, res) => {
+        app.get("/chart/overview",VerifyToken,VerifAdmin, async (req, res) => {
             try {
                 const totalUsers = await UserCollection.estimatedDocumentCount();
                 const premiumUsers = await UserCollection.countDocuments({ user_status: "premium" });
@@ -307,7 +323,7 @@ async function run() {
                 res.status(500).send({ error: "Failed to load dashboard data" });
             }
         });
-        app.get("/api/dashboard/monthly-growth", async (req, res) => {
+        app.get("/api/dashboard/monthly-growth",VerifyToken,VerifAdmin, async (req, res) => {
             try {
                 const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -367,7 +383,7 @@ async function run() {
             }
         });
 
-        app.get('/users/role-check', async (req, res) => {
+        app.get('/users/role-check',VerifyToken, async (req, res) => {
             const email = req.query.email;
 
             if (!email) {
@@ -387,7 +403,7 @@ async function run() {
                 res.status(500).json({ message: 'Server error while checking admin role' });
             }
         });
-        app.get('/users/premium-check', async (req, res) => {
+        app.get('/users/premium-check',VerifyToken, async (req, res) => {
             const email = req.query.email;
 
             if (!email) {
@@ -555,7 +571,7 @@ async function run() {
             }
         });
 
-        app.get('/premium-articles', async (req, res) => {
+        app.get('/premium-articles',VerifyToken, async (req, res) => {
             try {
                 const premiumArticles = await ArticleCollection.find({ plan: "Premium" }).toArray();
 
@@ -566,7 +582,7 @@ async function run() {
             }
         });
 
-        app.get("/publisher-details", async (req, res) => {
+        app.get("/publisher-details",VerifyToken, async (req, res) => {
             const name = req.query.name?.trim();
             console.log(name)
             try {
@@ -591,7 +607,7 @@ async function run() {
             }
         });
 
-        app.get('/articles/trending', async (req, res) => {
+        app.get('/articles/trending',VerifyToken, async (req, res) => {
             try {
                 const trendingArticles = await ArticleCollection.find()
                     .sort({ view: -1 })
@@ -603,7 +619,7 @@ async function run() {
             }
         });
 
-        app.get('/articles/search', async (req, res) => {
+        app.get('/articles/search',VerifyToken, async (req, res) => {
             const { title, publisher, tag } = req.query;
 
             const query = {};
@@ -631,8 +647,8 @@ async function run() {
         });
 
 
-        await client.db("admin").command({ ping: 1 });
-        console.log("Pinged your deployment. You successfully connected to MongoDB!");
+        // await client.db("admin").command({ ping: 1 });
+        // console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {
 
     }

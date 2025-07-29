@@ -29,6 +29,26 @@ async function run() {
         const UserCollection = database.collection("User")
         const publisherCollection = database.collection("Publishers")
 
+        const VerifyToken = async (req, res, next) => {
+            const authHeader = req.headers.authorization;
+            if (!authHeader) {
+                return res.status(401).send({ message: "unauthorize Access!" })
+            };
+            const token = authHeader.split(' ')[1];
+            if (!token) {
+                return res.status(401).send({ message: "unauthorize Access!" })
+            }
+            try {
+                const docuded = await admin.auth().verifyIdToken(token);
+                req.docuded = docuded;
+                next();
+            }
+            catch (error) {
+                return res.status(401).send({ message: "unauthorize Access!" })
+            }
+
+        }
+
         app.post("/article", async (req, res) => {
             const data = req.body;
             try {
@@ -207,6 +227,7 @@ async function run() {
             }
         });
         app.get("/users", async (req, res) => {
+            console.log(req.headers)
             try {
                 const result = await UserCollection.find().toArray();
                 res.status(200).send(result);
@@ -573,12 +594,39 @@ async function run() {
         app.get('/articles/trending', async (req, res) => {
             try {
                 const trendingArticles = await ArticleCollection.find()
-                    .sort({ view: -1 }) 
-                    .limit(6) 
+                    .sort({ view: -1 })
+                    .limit(6)
                     .toArray();
                 res.send(trendingArticles);
             } catch (error) {
                 res.status(500).send({ message: 'Failed to load trending articles' });
+            }
+        });
+
+        app.get('/articles/search', async (req, res) => {
+            const { title, publisher, tag } = req.query;
+
+            const query = {};
+
+
+            if (title) {
+                query.title = { $regex: title, $options: 'i' };
+            }
+
+
+            if (publisher) {
+                query.publisher = publisher;
+            }
+
+            if (tag) {
+                query.tag = tag;
+            }
+
+            try {
+                const results = await ArticleCollection.find(query).toArray();
+                res.send(results);
+            } catch (error) {
+                res.status(500).send({ message: 'Error searching articles' });
             }
         });
 
